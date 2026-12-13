@@ -12,8 +12,17 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec('PRAGMA journal_mode=PERSIST; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
 $db->exec('CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS students (id INTEGER PRIMARY KEY, lrn TEXT UNIQUE NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, middle_name TEXT NOT NULL DEFAULT "", sex TEXT NOT NULL, birth_date TEXT NOT NULL, strand TEXT NOT NULL, section TEXT NOT NULL, school_year TEXT NOT NULL, email TEXT NOT NULL DEFAULT "", phone TEXT NOT NULL DEFAULT "", address TEXT NOT NULL DEFAULT "", guardian TEXT NOT NULL DEFAULT "", guardian_phone TEXT NOT NULL DEFAULT "", created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS grades (student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, subject TEXT NOT NULL, q1 REAL, q2 REAL, q3 REAL, q4 REAL, PRIMARY KEY(student_id,subject));
+CREATE TABLE IF NOT EXISTS grades (student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, subject TEXT NOT NULL, semester INTEGER NOT NULL DEFAULT 1, q1 REAL, q2 REAL, q3 REAL, q4 REAL, PRIMARY KEY(student_id,subject,semester));
 CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, failures INTEGER NOT NULL, last_attempt INTEGER NOT NULL);');
+$gradeColumns=$db->query('PRAGMA table_info(grades)')->fetchAll(PDO::FETCH_COLUMN,1);
+if(!in_array('semester',$gradeColumns,true)) {
+ $db->beginTransaction();
+ $db->exec('ALTER TABLE grades RENAME TO grades_legacy');
+ $db->exec('CREATE TABLE grades (student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, subject TEXT NOT NULL, semester INTEGER NOT NULL DEFAULT 1, q1 REAL, q2 REAL, q3 REAL, q4 REAL, PRIMARY KEY(student_id,subject,semester))');
+ $db->exec('INSERT INTO grades(student_id,subject,semester,q1,q2,q3,q4) SELECT student_id,subject,1,q1,q2,q3,q4 FROM grades_legacy');
+ $db->exec('DROP TABLE grades_legacy');
+ $db->commit();
+}
 $strands = ['STEM','ABM','HUMSS','TVL'];
 $subjects = ['Contemporary Philippine Arts','Media and Information Literacy','Physical Education and Health','Practical Research 2','English for Academic Purposes','Entrepreneurship','Work Immersion'];
 function h($v): string { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
@@ -77,9 +86,9 @@ if($_SERVER['REQUEST_METHOD']==='POST') {
   }
   if($action==='delete') { throw new Exception('Student identities with academic history must be retained.'); $deleted=query('DELETE FROM students WHERE id=?',[(int)$_POST['id']]); if(!$deleted->rowCount()) throw new Exception('Student not found.'); flash('The student record and associated grades have been deleted.', 'Student deleted'); go('index.php?page=students'); }
   if($action==='grades') {
-   $id=(int)$_POST['id']; if(!query('SELECT id FROM students WHERE id=?',[$id])->fetchColumn()) throw new Exception('Student not found.');
-   $rows=[]; foreach($subjects as $i=>$subject) { $row=[$id,$subject]; foreach(['q1','q2','q3','q4'] as $q) { $value=trim($_POST['grade'][$i][$q]??''); if($value!=='' && (!is_numeric($value) || (float)$value<0 || (float)$value>100)) throw new Exception('Grades must be between 0 and 100.'); $row[]=$value===''?null:(float)$value; } $rows[]=$row; }
-   $db->beginTransaction(); foreach($rows as $row) query('INSERT INTO grades VALUES (?,?,?,?,?,?) ON CONFLICT(student_id,subject) DO UPDATE SET q1=excluded.q1,q2=excluded.q2,q3=excluded.q3,q4=excluded.q4',$row); $db->commit(); flash('Quarterly grades saved.', 'Grades saved'); go('index.php?page=grades&id='.$id);
+   $id=(int)$_POST['id']; $semester=(int)($_POST['semester']??1); if(!in_array($semester,[1,2],true)) throw new Exception('Choose first or second semester.'); if(!query('SELECT id FROM students WHERE id=?',[$id])->fetchColumn()) throw new Exception('Student not found.');
+   $rows=[]; foreach($subjects as $i=>$subject) { $row=[$id,$subject,$semester]; foreach(['q1','q2','q3','q4'] as $q) { $value=trim($_POST['grade'][$i][$q]??''); if($value!=='' && (!is_numeric($value) || (float)$value<0 || (float)$value>100)) throw new Exception('Grades must be between 0 and 100.'); $row[]=$value===''?null:(float)$value; } $rows[]=$row; }
+   $db->beginTransaction(); foreach($rows as $row) query('INSERT INTO grades(student_id,subject,semester,q1,q2,q3,q4) VALUES (?,?,?,?,?,?,?) ON CONFLICT(student_id,subject,semester) DO UPDATE SET q1=excluded.q1,q2=excluded.q2,q3=excluded.q3,q4=excluded.q4',$row); $db->commit(); flash('Semester grades saved.', 'Grades saved'); go('index.php?page=grades&id='.$id.'&semester='.$semester);
   }
   if($action==='password') { $admin=query('SELECT * FROM admins WHERE id=?',[$_SESSION['admin']])->fetch(PDO::FETCH_ASSOC); if(!password_verify($_POST['current']??'',$admin['password'])) throw new Exception('Current password is incorrect.'); $p=$_POST['password']??''; if(strlen($p)<12) throw new Exception('Use at least 12 characters.'); if($p!==($_POST['confirm']??'')) throw new Exception('Passwords do not match.'); query('UPDATE admins SET password=? WHERE id=?',[password_hash($p,PASSWORD_DEFAULT),$_SESSION['admin']]); session_regenerate_id(true); flash('Your administrator password has been changed successfully.', 'Password updated'); go('index.php?page=settings'); }
  } catch(Throwable $e) { if($db->inTransaction()) $db->rollBack(); $error=$e instanceof PDOException ? ($e->getCode()==='23000'?'That LRN is already registered.':'Unable to save the record. Please try again.') : $e->getMessage(); }
