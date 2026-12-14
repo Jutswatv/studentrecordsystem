@@ -254,7 +254,7 @@
       if(name==='academic'&&params.has('report')&&data.academy.reports.some(r=>r.reference===params.get('report')&&r.enrollment?.grade_level===12)){go('report-cards?report='+encodeURIComponent(params.get('report')));return;}
       if(name==='academic') {layout(data,'Grade Management','grades',academic.view(data,user,params));app.querySelector('.content').classList.add('academic-browser');return;}
       if(name==='encode') {const enrollment=data.academy.enrollments.find(e=>e.student_id===params.get('id'));go('grades'+(enrollment?'?enrollment='+encodeURIComponent(enrollment.id):''));return;}
-      if(name==='enrollment'){go('students');return;}
+      if(name==='enrollment'){layout(data,'Enrollment','',enrollmentPage.view(data,user,params));return;}
       if(name==='curriculum'){layout(data,'Curriculum & Subjects','curriculum',curriculumPage.view(data,user,params));return;}
       if(name==='grades'){layout(data,'Grade Management','grades',gradesPage.view(data,user,params));return;}
       if(name==='reports'){const legacy=document.createElement('div');legacy.innerHTML=academic.sectionView(data,user,params,'reports');const imports=legacy.querySelector('form[data-form="academic-import"]')?.closest('.card')?.outerHTML||'';layout(data,'Reports & Exports','reports',exportsPage.view(data,user)+'<div class="exports-imports">'+imports+'</div>');const hero=app.querySelector('.page-heading');hero.classList.add('exports-hero');hero.querySelector('.eyebrow').textContent='REPORTS & EXPORTS';hero.querySelector('p').textContent='Generate, preview, and export academic and administrative reports for Grade 12.';return;}
@@ -268,7 +268,7 @@
       if(sectionTitles[name]) {layout(data,sectionTitles[name],name,academic.sectionView(data,user,params,name));app.querySelector('.content').classList.add('academic-browser');return;}
       if(user.role!=='admin') {go('grades');return;}
       const student=data.students.find(s=>s.id===params.get('id'));
-      const add='<a class="button register-button" href="#register">'+icon('register')+'Register student</a>';
+      const add='<a class="button register-button" href="#enrollment?mode=add">'+icon('enrollment')+'Enroll student</a>';
       if(name==='dashboard') layout(data,'Dashboard','dashboard',stats(data)+insights(data),add);
       else if(name==='students') layout(data,'Student Records','students',studentRecords(data));
       else if(name==='register'||name==='edit') layout(data,name==='edit'?'Edit student':'Student registration','register',name==='edit'&&!student?'<section class="card"><h2>Student not found</h2><a href="#students">Return to records</a></section>':studentForm(student));
