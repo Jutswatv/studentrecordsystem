@@ -268,7 +268,7 @@
       if(sectionTitles[name]) {layout(data,sectionTitles[name],name,academic.sectionView(data,user,params,name));app.querySelector('.content').classList.add('academic-browser');return;}
       if(user.role!=='admin') {go('grades');return;}
       const student=data.students.find(s=>s.id===params.get('id'));
-      const add='<a class="button register-button" href="#register">'+icon('register')+'Register student</a>';
+      const add='<a class="button register-button" href="#register">'+icon('register')+'Enroll student</a>';
       if(name==='dashboard') layout(data,'Dashboard','dashboard',stats(data)+insights(data),add);
       else if(name==='students') layout(data,'Student Records','students',studentRecords(data));
       else if(name==='register'||name==='edit') layout(data,name==='edit'?'Edit student':'Student registration','register',name==='edit'&&!student?'<section class="card"><h2>Student not found</h2><a href="#students">Return to records</a></section>':studentForm(student));
