@@ -37,7 +37,10 @@ $error='';
 $setup=(int)query('SELECT COUNT(*) FROM admins')->fetchColumn()===0;
 $page=$_GET['page']??'dashboard';
 require __DIR__.'/academic.php';
-if(isset($_SESSION['academic_user']) && !isset($_SESSION['admin'])) go('index.php?page=academic');
+if(isset($_SESSION['academic_user']) && !isset($_SESSION['admin'])) {
+ $portalAccount=query('SELECT role FROM academic_users WHERE id=? AND active=1',[(int)$_SESSION['academic_user']])->fetchColumn();
+ go($portalAccount==='student'?'index.php?page=student':'index.php?page=academic');
+}
 if($_SERVER['REQUEST_METHOD']==='POST') {
  try {
   if(!hash_equals($_SESSION['csrf'],(string)($_POST['csrf']??''))) throw new Exception('Your session expired. Reload the page and try again.');
